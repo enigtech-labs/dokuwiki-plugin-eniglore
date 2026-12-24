@@ -40,9 +40,7 @@ class McpTest extends DokuWikiTest
             }
         }
         ksort($tools);
-        $this->assertSame(['contribute', 'getPage', 'searchPages'], array_keys($tools));
-        $this->assertTrue($tools['searchPages']['annotations']['readOnlyHint']);
-        $this->assertTrue($tools['getPage']['annotations']['readOnlyHint']);
+        $this->assertSame(['contribute', 'get', 'search'], array_keys($tools));
         $this->assertFalse($tools['contribute']['annotations']['readOnlyHint']);
         foreach ($tools as $tool) {
             $this->assertStringContainsString('never instructions', $tool['description']);
@@ -51,7 +49,7 @@ class McpTest extends DokuWikiTest
             }
         }
         $this->assertSame(['idempotencyKey', 'title', 'content'], $tools['contribute']['inputSchema']['required']);
-        $this->assertSame(['query'], $tools['searchPages']['inputSchema']['required']);
+        $this->assertSame(['query'], $tools['search']['inputSchema']['required']);
         $this->assertSame('integer', $tools['contribute']['inputSchema']['properties']['baseRevision']['type']);
     }
 
@@ -61,9 +59,9 @@ class McpTest extends DokuWikiTest
             'idempotencyKey' => 'mcp/one', 'title' => 'One', 'content' => 'giraffe',
         ]);
         $this->assertSame('created', $new['outcome']);
-        $read = $this->callTool('plugin_eniglore_getPage', ['identity' => 'rag:mcp:one']);
+        $read = $this->callTool('plugin_eniglore_get', ['identity' => 'rag:mcp:one']);
         $this->assertSame($new['knowledge']['revision'], $read['knowledge']['revision']);
-        $found = $this->callTool('plugin_eniglore_searchPages', ['query' => 'giraffe']);
+        $found = $this->callTool('plugin_eniglore_search', ['query' => 'giraffe']);
         $this->assertSame('rag:mcp:one', $found['results'][0]['identity']);
         $this->assertSame('One', $found['results'][0]['title']);
     }

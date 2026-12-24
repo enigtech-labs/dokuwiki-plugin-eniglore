@@ -42,7 +42,7 @@ class NotebookTest extends DokuWikiTest
         $this->assertSame('rag:test:one', $new['knowledge']['identity']);
         $this->assertSame("<!DOCTYPE markdown>\n# One\n\nFirst\n\n---\nSource: src\n", rawWiki('rag:test:one'));
 
-        $read = $this->remote->getPage('rag:test:one');
+        $read = $this->remote->get('rag:test:one');
         $this->assertSame('success', $read['outcome']);
         $note = $read['knowledge'];
         $this->assertSame($new['knowledge']['revision'], $note['revision']);
@@ -128,9 +128,9 @@ class NotebookTest extends DokuWikiTest
         global $conf;
         saveWikiText('secret:page', 'hidden', 'x');
         io_saveFile($conf['datadir'] . '/rag/_template.txt', 'a template');
-        $missing = $this->remote->getPage('rag:nothing');
+        $missing = $this->remote->get('rag:nothing');
         $this->assertSame('not_found', $missing['outcome']);
-        $this->assertSame($missing, $this->remote->getPage('secret:page'));
+        $this->assertSame($missing, $this->remote->get('secret:page'));
     }
 
     public function testLimits(): void
@@ -146,7 +146,7 @@ class NotebookTest extends DokuWikiTest
             $this->assertSame('invalid_input', $this->remote->contribute(...$args)['outcome'], json_encode($args));
         }
         foreach (['', ':', str_repeat('a', 256), 3] as $identity) {
-            $this->assertSame('invalid_input', $this->remote->getPage($identity)['outcome']);
+            $this->assertSame('invalid_input', $this->remote->get($identity)['outcome']);
         }
         $this->assertFalse(page_exists('rag:k'));
     }
@@ -154,7 +154,7 @@ class NotebookTest extends DokuWikiTest
     public function testLongPageIsCut(): void
     {
         saveWikiText('rag:long', 'x' . str_repeat('ä', 200000), 'x');
-        $note = $this->remote->getPage('rag:long')['knowledge'];
+        $note = $this->remote->get('rag:long')['knowledge'];
         $this->assertTrue($note['truncated']);
         $this->assertSame(400001, $note['sizeBytes']);
         $this->assertSame(262143, strlen($note['content']));
@@ -181,7 +181,7 @@ class NotebookTest extends DokuWikiTest
                 throw new \RuntimeException('secret /var/path');
             }
         };
-        foreach ([$remote->getPage('a'), $remote->contribute('a', 'T', 'x')] as $result) {
+        foreach ([$remote->get('a'), $remote->contribute('a', 'T', 'x')] as $result) {
             $this->assertSame('failed', $result['outcome']);
             $this->assertStringNotContainsString('secret', json_encode($result));
         }
