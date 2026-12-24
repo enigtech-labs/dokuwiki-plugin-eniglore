@@ -36,17 +36,17 @@ this. Until then, new notes are found by words only.
 
 The address is `https://<your wiki>/lib/plugins/mcp/mcp.php`. For Claude Code:
 
-    claude mcp add --transport http eniglore-wiki https://<your wiki>/lib/plugins/mcp/mcp.php \
+    claude mcp add --transport http eniglore-dokuwiki https://<your wiki>/lib/plugins/mcp/mcp.php \
       --header "Authorization: Bearer <token>"
 
 | Tool | What it does |
 |---|---|
-| `plugin_eniglore_searchPages` | Search |
-| `plugin_eniglore_getPage` | Read a page and its revision |
+| `plugin_eniglore_search` | Search |
+| `plugin_eniglore_get` | Read a page and its revision |
 | `plugin_eniglore_contribute` | Create a note, or update it when it did not change since it was read |
 
-Clients may ask before each `contribute`, because the MCP plugin marks unknown tools as
-destructive. An update never deletes the old text; it stays in the page history.
+Clients may ask before each call, because the MCP plugin marks tools it does not know as
+destructive. Search and get change nothing. An update never deletes the old text; it stays in the page history.
 
 Do not leave DokuWiki's debug log on. The MCP plugin writes whole requests and answers to it.
 

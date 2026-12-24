@@ -81,7 +81,7 @@ class SearchTest extends DokuWikiTest
 
     public function testSemantic(): void
     {
-        $result = $this->wiki(true)->searchPages('zebra stripes savanna');
+        $result = $this->wiki(true)->search('zebra stripes savanna');
         $this->assertSame(['success', 'semantic', null], [
             $result['outcome'], $result['source'], $result['fallbackReason'],
         ]);
@@ -101,14 +101,14 @@ class SearchTest extends DokuWikiTest
         $this->assertSame($sorted, $scores);
         $this->assertSame(round($scores[0], 3), $scores[0]);
 
-        $this->assertCount(1, plugin_load('remote', 'eniglore')->searchPages('zebra stripes savanna', 1)['results']);
+        $this->assertCount(1, plugin_load('remote', 'eniglore')->search('zebra stripes savanna', 1)['results']);
     }
 
     public function testDeletedPageIsDropped(): void
     {
         $remote = $this->wiki(true);
         saveWikiText('rag:zebra', '', 'delete');
-        $ids = array_column($remote->searchPages('zebra stripes savanna')['results'], 'identity');
+        $ids = array_column($remote->search('zebra stripes savanna')['results'], 'identity');
         $this->assertNotContains('rag:zebra', $ids);
     }
 
@@ -129,14 +129,14 @@ class SearchTest extends DokuWikiTest
     {
         global $conf;
         $conf['plugin']['eniglore']['threshold'] = 100;
-        $this->assertFulltext($this->wiki(true)->searchPages('zebra'), 'semantic_empty');
+        $this->assertFulltext($this->wiki(true)->search('zebra'), 'semantic_empty');
     }
 
     public function testModelServerDown(): void
     {
         global $conf;
         $conf['plugin']['aichat']['ollama_apiurl'] = 'http://127.0.0.1:9/api';
-        $result = $this->wiki(false)->searchPages('zebra');
+        $result = $this->wiki(false)->search('zebra');
         $this->assertFulltext($result, 'semantic_unavailable');
         $this->assertStringNotContainsString('127.0.0.1', json_encode($result));
     }
@@ -145,7 +145,7 @@ class SearchTest extends DokuWikiTest
     {
         global $conf;
         $conf['plugin']['aichat']['restrict'] = '@staff';
-        $this->assertFulltext($this->wiki(false)->searchPages('zebra'), 'semantic_unavailable');
+        $this->assertFulltext($this->wiki(false)->search('zebra'), 'semantic_unavailable');
     }
 
     public function testWithoutAichat(): void
@@ -153,7 +153,7 @@ class SearchTest extends DokuWikiTest
         global $plugin_controller;
         $remote = $this->wiki(false);
         $plugin_controller->disable('aichat');
-        $this->assertFulltext($remote->searchPages('zebra'), 'semantic_unavailable');
+        $this->assertFulltext($remote->search('zebra'), 'semantic_unavailable');
     }
 
     public function testFulltextFails(): void
@@ -186,7 +186,7 @@ class SearchTest extends DokuWikiTest
     {
         $remote = plugin_load('remote', 'eniglore');
         foreach ([['', 5], ['  ', 5], [str_repeat('a', 513), 5], ['a', 0], ['a', 26], ['a', 'x'], [['a'], 5]] as $args) {
-            $this->assertSame('invalid_input', $remote->searchPages(...$args)['outcome']);
+            $this->assertSame('invalid_input', $remote->search(...$args)['outcome']);
         }
     }
 }
