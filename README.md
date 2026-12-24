@@ -59,4 +59,6 @@ and PHP with SQLite.
 
 ## License
 
+Copyright (C) 2026 Alvin Yang
+
 GNU General Public License, version 2 or later. See [LICENSE](LICENSE).
