@@ -13,6 +13,7 @@ use dokuwiki\plugin\eniglore\Search;
  * method with an underscore in its name, and marks every name it does not know as destructive.
  *
  * @license GPL-2.0-or-later https://www.gnu.org/licenses/old-licenses/gpl-2.0.html
+ * @copyright 2026 Alvin Yang
  */
 class remote_plugin_eniglore extends RemotePlugin
 {
