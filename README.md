@@ -10,14 +10,18 @@ The plugin is small. It has no server, no scheduled job and no database. It uses
 - the [AIChat plugin](https://www.dokuwiki.org/plugin:aichat) for search by meaning
   (optional). Without it, or when it fails, DokuWiki's own search answers.
 
-**Status:** in development, not released.
+**Version:** the date in `plugin.info.txt`. First release: 2026-12-25.
+
+This is an independent plugin. It is not part of DokuWiki, and CosmoCode, the maker of the MCP and
+AIChat plugins, has nothing to do with it.
 
 ## Install
 
 Needs DokuWiki 2026-07-14 or later and PHP 8.2 or later.
 
 1. Install the MCP plugin, and AIChat if you want it.
-2. Copy this repository to `lib/plugins/eniglore/`. The folder must have this name.
+2. Install this plugin: copy the address of the link [ZIP archive](../../archive/refs/heads/main.zip)
+   on GitHub, open "Manual Install" in the Extension Manager and enter the address there. Or copy this repository to `lib/plugins/eniglore/`. The folder must have this name.
 3. Create a separate wiki user for each agent. Do not use an administrator or your own
    account: the MCP plugin also offers tools that change pages, users and settings, and
    only the permissions of the user limit them.
@@ -94,6 +98,20 @@ Clients may ask before each call, because the MCP plugin marks tools it does not
 destructive. Search and get change nothing. An update never deletes the old text; it stays in the page history.
 
 Do not leave DokuWiki's debug log on. The MCP plugin writes whole requests and answers to it.
+
+When a page is saved twice within one second, DokuWiki's own search can keep the old words until the
+page is saved again. A search by meaning is not affected.
+
+## Update and remove
+
+Update the plugin in the Extension Manager, or replace the folder. When you remove the plugin, all notes stay in the
+wiki as normal pages. Delete the wiki users of the agents if nothing else needs them.
+
+## Help
+
+Ask questions and report problems in the
+[issues](../../issues). For a security problem, see
+[SECURITY.md](SECURITY.md).
 
 ## Build and test
 
