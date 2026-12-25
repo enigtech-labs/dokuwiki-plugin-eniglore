@@ -1,0 +1,12 @@
+.plugin_eniglore .ok {
+    color: #060;
+}
+
+.plugin_eniglore .bad {
+    color: #a00;
+    font-weight: bold;
+}
+
+.plugin_eniglore progress {
+    width: 100%;
+}

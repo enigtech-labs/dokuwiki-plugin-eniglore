@@ -2,7 +2,6 @@
 
 namespace dokuwiki\plugin\eniglore\test;
 
-use dokuwiki\Search\Indexer;
 use DokuWikiTest;
 
 /**
@@ -13,54 +12,13 @@ use DokuWikiTest;
  */
 class SearchTest extends DokuWikiTest
 {
+    use WithAIChat;
+
     protected $pluginsEnabled = ['eniglore', 'aichat', 'sqlite'];
-
-    protected static $server;
-    protected static $port;
-
-    public static function setUpBeforeClass(): void
-    {
-        parent::setUpBeforeClass();
-        $socket = stream_socket_server('tcp://127.0.0.1:0');
-        self::$port = (int)substr(strrchr(stream_socket_get_name($socket, false), ':'), 1);
-        fclose($socket);
-        self::$server = proc_open(
-            [PHP_BINARY, '-S', '127.0.0.1:' . self::$port, __DIR__ . '/ollama.php'],
-            [['file', '/dev/null', 'r'], ['file', '/dev/null', 'w'], ['file', '/dev/null', 'w']],
-            $pipes
-        );
-        // also when a fatal error skips tearDownAfterClass
-        register_shutdown_function(static fn() => is_resource(self::$server) && proc_terminate(self::$server));
-        for ($i = 0; $i < 50 && !@fsockopen('127.0.0.1', self::$port); $i++) usleep(100000);
-    }
-
-    public static function tearDownAfterClass(): void
-    {
-        proc_terminate(self::$server);
-        proc_close(self::$server);
-        parent::tearDownAfterClass();
-    }
-
-    public function setUp(): void
-    {
-        parent::setUp();
-        global $conf, $AUTH_ACL, $INPUT, $USERINFO;
-        $conf['useacl'] = 1;
-        $conf['superuser'] = '@admin';
-        $AUTH_ACL = ['* @ALL 0', '* @user 1', 'secret:* @user 0'];
-        $INPUT->server->set('REMOTE_USER', 'agent');
-        $USERINFO = ['name' => 'Agent', 'mail' => 'agent@example.org', 'grps' => ['user']];
-        $conf['plugin']['aichat'] = [
-            'ollama_apiurl' => 'http://127.0.0.1:' . self::$port . '/api',
-            'embedmodel' => 'Ollama test', 'chatmodel' => 'Ollama test', 'rephrasemodel' => 'Ollama test',
-            'similarityThreshold' => 30, 'chunkSize' => 100,
-        ];
-    }
 
     protected function wiki(bool $embed): \remote_plugin_eniglore
     {
-        // AIChat skips short pages; the stand-in model ignores words this short
-        $fill = str_repeat(' So it is as it was, and so be it.', 6);
+        $fill = self::fill();
         $pages = [
             'rag:zebra' => "====== Zebra ======\n\nzebra stripes savanna zebra stripes savanna.$fill",
             'rag:long' => "====== Long ======\n\n" . str_repeat("Completely unrelated paragraph about cooking pasta.\n\n", 30)
@@ -68,14 +26,8 @@ class SearchTest extends DokuWikiTest
             'rag:boat' => "====== Boat ======\n\nharbour sailing anchor vessel.$fill",
             'secret:zebra' => "====== Hidden ======\n\nzebra stripes savanna zebra stripes savanna.$fill",
         ];
-        foreach ($pages as $id => $text) {
-            saveWikiText($id, $text, 'test');
-            (new Indexer())->addPage($id);
-        }
-        if ($embed) {
-            sleep(1); // AIChat compares times in seconds
-            plugin_load('helper', 'aichat')->getEmbeddings()->createNewIndex();
-        }
+        foreach ($pages as $id => $text) $this->page($id, $text);
+        if ($embed) $this->embedAll();
         return plugin_load('remote', 'eniglore');
     }
 

@@ -190,10 +190,25 @@ class NotebookTest extends DokuWikiTest
     public function testNothingRunsByItself(): void
     {
         $root = dirname(__DIR__);
-        foreach (['action', 'admin', 'cli', 'syntax', 'helper'] as $type) {
+        foreach (['cli', 'syntax', 'helper'] as $type) {
             $this->assertFileDoesNotExist("$root/$type.php");
             $this->assertDirectoryDoesNotExist("$root/$type");
         }
+        // only answers the admin page and helps while a note is embedded, nothing on a page visit
+        $events = new class extends \dokuwiki\Extension\EventHandler {
+            public array $names = [];
+
+            public function __construct()
+            {
+            }
+
+            public function register_hook($event, $advise, $obj, $method, $param = null, $seq = 0)
+            {
+                $this->names[] = $event;
+            }
+        };
+        plugin_load('action', 'eniglore')->register($events);
+        $this->assertSame(['AJAX_CALL_UNKNOWN', 'INDEXER_PAGE_ADD'], $events->names);
         foreach (glob("$root/*.php") as $file) {
             $this->assertDoesNotMatchRegularExpression('#https?://|HTTPClient|curl_|exec\(#', php_strip_whitespace($file));
         }
