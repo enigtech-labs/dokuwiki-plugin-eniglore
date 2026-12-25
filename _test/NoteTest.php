@@ -65,9 +65,11 @@ class NoteTest extends DokuWikiTest
     public function testManyBlankLines(): void
     {
         $content = 'a' . str_repeat("\n", 60000) . 'b';
-        $start = microtime(true);
+        $start = getrusage(); // not the clock: another program may be busy
         $this->assertSame("<!DOCTYPE markdown>\n# T\n\n$content\n", Note::text('T', $content, ''));
-        $this->assertLessThan(1, microtime(true) - $start);
+        $end = getrusage();
+        $this->assertLessThan(1, $end['ru_utime.tv_sec'] - $start['ru_utime.tv_sec']
+            + ($end['ru_utime.tv_usec'] - $start['ru_utime.tv_usec']) / 1e6);
     }
 
     public function testFrameAloneIsNoContent(): void

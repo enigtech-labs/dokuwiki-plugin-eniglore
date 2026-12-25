@@ -6,17 +6,24 @@ use dokuwiki\ChangeLog\PageChangeLog;
 use dokuwiki\Remote\AccessDeniedException;
 use dokuwiki\Remote\ApiCore;
 use dokuwiki\Remote\RemoteException;
+use dokuwiki\Search\Indexer;
 
 /**
  * Read and write notes as the signed-in user
  */
 class Notebook
 {
+    /** @var string[] pages of parts that the last contribute() deleted */
+    public array $removed = [];
+
     /** Longest text returned by get(), in bytes */
     protected const MAX_BYTES = 262144;
 
-    /** @param string $namespace The namespace for new notes, as configured */
-    public function __construct(protected string $namespace)
+    /**
+     * @param string $namespace The namespace for new notes, as configured
+     * @param \Closure|null $limit Gives the longest page in bytes; asked only for a long note
+     */
+    public function __construct(protected string $namespace, protected ?\Closure $limit = null)
     {
     }
 
@@ -34,10 +41,11 @@ class Notebook
             throw new Outcome('not_found', 'There is no such page, or you may not read it.');
         }
 
-        $text = rawWiki($id);
+        $pages = $this->pages($id);
+        $text = $this->text($pages);
         $size = strlen($text);
-        $revision = $this->revision($id);
-        $change = (new PageChangeLog($id))->getRevisionInfo($revision);
+        $revision = $this->newest($pages);
+        $change = (new PageChangeLog($this->changed($pages, $revision)))->getRevisionInfo($revision);
 
         return ['outcome' => 'success', 'knowledge' => [
             'identity' => $id,
@@ -84,16 +92,96 @@ class Notebook
     }
 
     /**
+     * The latest notes, for the admin page. This does not ask for permissions.
+     *
+     * @return array [number of notes, array of the latest ones by their number in the page index]
+     */
+    public function latest(int $limit): array
+    {
+        $namespace = cleanID($this->namespace);
+        if ($namespace === '') return [0, []];
+        $dates = [];
+        $pages = (new Indexer())->getAllPages(true);
+        foreach ($pages as $number => $id) {
+            if (str_starts_with($id, "$namespace:")) $dates[$number] = $this->revision($id);
+        }
+        // parts are no notes of their own, but a long note is as new as its newest part
+        $numbers = array_flip(array_intersect_key($pages, $dates));
+        foreach (array_keys($dates) as $number) {
+            $parent = $numbers[Parts::parent($pages[$number]) ?? ''] ?? null;
+            if ($parent === null || (int)substr($pages[$number], -2) > Parts::count(rawWiki($pages[$parent]))) continue;
+            $dates[$parent] = max($dates[$parent], $dates[$number]);
+            unset($dates[$number]);
+        }
+        arsort($dates);
+
+        $notes = [];
+        foreach (array_slice($dates, 0, $limit, true) as $number => $date) {
+            $id = $pages[$number];
+            $change = (new PageChangeLog($this->changed($this->pages($id), $date)))->getRevisionInfo($date);
+            $notes[$number] = [
+                'id' => $id,
+                'title' => Note::title($id, rawWiki($id)),
+                'date' => $date,
+                'author' => (string)($change['user'] ?? ''),
+            ];
+        }
+        return [count($dates), $notes];
+    }
+
+    /**
+     * The pages of a note: its own and, for a long note, its parts
+     *
+     * @return string[] page ids
+     */
+    public function pages(string $id): array
+    {
+        $pages = [$id];
+        $count = page_exists($id) ? Parts::count(rawWiki($id)) : 0;
+        for ($i = 1; $i <= $count; $i++) {
+            $part = Parts::pageId($id, $i);
+            // somebody deleted a part: show what is there, not half a note
+            if (!page_exists($part) || auth_quickaclcheck($part) < AUTH_READ) return [$id];
+            $pages[] = $part;
+        }
+        return $pages;
+    }
+
+    protected function text(array $pages): string
+    {
+        $texts = array_map(rawWiki(...), $pages);
+        return count($texts) === 1 ? $texts[0] : Parts::join($texts);
+    }
+
+    /**
+     * @return string the page of a note that has this revision
+     */
+    protected function changed(array $pages, int $revision): string
+    {
+        return $pages[(int)array_search($revision, array_map($this->revision(...), $pages), true)];
+    }
+
+    protected function newest(array $pages): int
+    {
+        return max(array_map($this->revision(...), $pages));
+    }
+
+    /**
      * @throws Outcome
      */
     protected function save(string $id, string $key, string $title, string $text, int $base): array
     {
         clearstatcache();
         if (checklock($id)) throw $this->locked($id);
+        $parent = Parts::parent($id);
+        if ($parent !== null && Parts::count(rawWiki($parent)) > 0) {
+            throw new Outcome('invalid_input', "This is a part of the note $parent. Read and change that note.");
+        }
 
         $exists = page_exists($id);
-        $current = $exists ? $this->revision($id) : null;
-        if ($exists && rawWiki($id) === $text) return $this->saved('duplicate_ignored', $id, $title);
+        $pages = $this->pages($id);
+        $current = $exists ? $this->newest($pages) : null;
+        if ($exists && $this->text($pages) === $text) return $this->saved('duplicate_ignored', $id, $title);
         if ($base !== (int)$current) {
             throw new Outcome(
                 'conflict',
@@ -105,6 +193,70 @@ class Notebook
             );
         }
 
+        $limit = strlen($text) > Parts::SMALL && $this->limit ? ($this->limit)() : PHP_INT_MAX;
+        $texts = Parts::split($text, $limit);
+        $old = $this->parts($id);
+        if (count($texts) > 1 || $old) {
+            $this->checkParts($id, $texts, $old);
+            // the revision of a note in parts is its newest page, so each change needs a later second
+            while (time() <= $current) usleep(50000);
+        }
+        // the index page last: until then the old revision is valid, so the agent can send it again
+        for ($i = count($texts) - 1; $i > 0; $i--) $this->write(Parts::pageId($id, $i), $texts[$i], $key);
+        $this->write($id, $texts[0], $key);
+        foreach ($old as $number => $part) {
+            if ($number < count($texts)) continue;
+            $this->write($part, '', $key);
+            $this->removed[] = $part;
+        }
+        return $this->saved($exists ? 'updated' : 'created', $id, $title);
+    }
+
+    /**
+     * @return string[] all parts below a note by their number, also those left from an earlier text
+     */
+    public function parts(string $id): array
+    {
+        $parts = [];
+        foreach (glob(dirname(wikiFN("$id:x")) . '/part-[0-9][0-9].txt') ?: [] as $file) {
+            $number = (int)substr($file, -6, 2);
+            $part = Parts::pageId($id, $number);
+            if (Parts::isPart(rawWiki($part))) $parts[$number] = $part;
+        }
+        return $parts;
+    }
+
+    /**
+     * Find reasons against saving the parts before the first one is saved
+     *
+     * @throws Outcome
+     */
+    protected function checkParts(string $id, array $texts, array $old): void
+    {
+        if (checkwordblock(implode("\n", $texts))) {
+            throw new Outcome('invalid_input', 'The wiki blocks a word or address in this text.');
+        }
+        $ids = $old;
+        for ($i = 1; $i < count($texts); $i++) $ids[$i] = Parts::pageId($id, $i);
+        foreach ($ids as $number => $part) {
+            if (auth_quickaclcheck($part) < AUTH_CREATE) {
+                throw new Outcome('forbidden', 'This note is long, and you may not write the pages for its parts.');
+            }
+            if (checklock($part)) throw $this->locked($part);
+            if (page_exists($part) && !isset($old[$number])) {
+                throw new Outcome('conflict', "Not saved: the page $part exists and is not a part of this note.", [
+                    'identity' => $part,
+                ]);
+            }
+        }
+    }
+
+    /**
+     * @throws Outcome
+     */
+    protected function write(string $id, string $text, string $key): void
+    {
+        if (page_exists($id) && rawWiki($id) === $text) return;
         try {
             (new ApiCore())->savePage($id, $text, "EnigLore: $key");
         } catch (AccessDeniedException) {
@@ -120,12 +272,12 @@ class Notebook
         clearstatcache();
         // another plugin can stop a save without an error
         if (rawWiki($id) !== $text) throw new \RuntimeException("The page $id was not saved");
-        return $this->saved($exists ? 'updated' : 'created', $id, $title);
     }
 
     protected function saved(string $outcome, string $id, string $title): array
     {
-        $revision = $this->revision($id);
+        clearstatcache();
+        $revision = $this->newest($this->pages($id));
         return ['outcome' => $outcome, 'knowledge' => [
             'identity' => $id,
             'title' => $title,
