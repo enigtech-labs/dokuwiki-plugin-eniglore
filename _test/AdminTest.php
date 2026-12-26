@@ -122,8 +122,15 @@ class AdminTest extends DokuWikiTest
         $this->assertNotSame('', $items['os'][0]);
 
         $this->signIn('boss', 'admin');
-        preg_match_all('/<h2>(.*?)<\/h2>/', $this->html(), $headings);
-        $this->assertSame(['Setup', 'Connection', 'Embeddings', 'Notes', 'MCP usage'], $headings[1]);
+        preg_match_all('/<h2 id="(.*?)">(.*?)<\/h2>/', $this->html(), $headings);
+        $this->assertSame(
+            ['Setup', 'Connection', 'Embeddings', 'Notes', 'MCP usage', 'Latest notes'],
+            $headings[2]
+        );
+        // the table of contents leads to these headings
+        $toc = plugin_load('admin', 'eniglore')->getTOC();
+        $this->assertSame($headings[2], array_column($toc, 'title'));
+        $this->assertSame(array_map(static fn($id) => "#$id", $headings[1]), array_column($toc, 'link'));
     }
 
     /** @return string[][] the text of the cells of a table on the page */
