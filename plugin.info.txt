@@ -1,7 +1,7 @@
 base   eniglore
 author Alvin Yang
 email  hsuehszu@users.noreply.github.com
-date   2026-12-25
+date   2026-12-26
 name   EnigLore plugin
 desc   Lets AI agents search, read and write notes in this wiki through the MCP plugin
 url    https://www.dokuwiki.org/plugin:eniglore

@@ -15,6 +15,7 @@ $lang['attention'] = 'Needs attention.';
 $lang['needs_js'] = 'This check needs JavaScript.';
 $lang['item_dokuwiki'] = 'DokuWiki';
 $lang['item_php'] = 'PHP';
+$lang['item_os'] = 'Operating system';
 $lang['item_mcp'] = 'MCP plugin';
 $lang['item_useacl'] = 'Access control';
 $lang['item_remote'] = 'Remote access';
@@ -42,7 +43,21 @@ $lang['everybody'] = 'every user';
 $lang['connection_help'] = 'Each agent needs its own user and a token from the profile page of that user.';
 
 $lang['notes'] = 'Notes';
-$lang['notes_total'] = 'There are %s notes in the namespace "%s". These are the latest:';
+$lang['all'] = 'All';
+$lang['namespace'] = 'Namespace';
+$lang['size'] = 'Size (bytes)';
+$lang['latest_change'] = 'Latest change';
+
+$lang['usage'] = 'MCP usage';
+$lang['usage_since'] = 'Counting since %s.';
+$lang['usage_no_sqlite'] = 'Calls are not counted. Install and enable the sqlite plugin to count them.';
+$lang['usage_failed'] = 'The counts cannot be read. The error log of the wiki has details.';
+$lang['tool'] = 'Tool';
+$lang['calls'] = 'Calls';
+$lang['successes'] = 'Successes';
+$lang['errors'] = 'Errors';
+
+$lang['latest'] = 'Latest notes';
 $lang['note'] = 'Note';
 $lang['date'] = 'Changed';
 $lang['author'] = 'By';

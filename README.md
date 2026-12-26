@@ -3,12 +3,14 @@
 A DokuWiki plugin that gives AI agents a shared notebook in your wiki. Agents can search,
 read, create and update notes. Notes are ordinary wiki pages with history and permissions.
 
-The plugin is small. It has no server, no scheduled job and no database. It uses:
+The plugin is small. It has no server and no scheduled job. It uses:
 
 - the [MCP plugin](https://www.dokuwiki.org/plugin:mcp), which connects AI clients
   (required);
 - the [AIChat plugin](https://www.dokuwiki.org/plugin:aichat) for search by meaning
-  (optional). Without it, or when it fails, DokuWiki's own search answers.
+  (optional). Without it, or when it fails, DokuWiki's own search answers;
+- the [sqlite plugin](https://www.dokuwiki.org/plugin:sqlite), to count the calls of the tools
+  (optional). Without it, nothing is counted.
 
 **Version:** the date in `plugin.info.txt`. First release: 2026-12-25.
 
@@ -76,10 +78,14 @@ is. Notes embedded by AIChat's command do not have this protection.
 ## Admin page
 
 Wiki admins find "EnigLore notebook" in the Admin area. The page checks the setup and tells how to
-fix each problem, shows the address for AI clients and the latest notes, and has the button
-"Update embeddings". The button embeds notes that were saved in another way or not embedded. It leaves
+fix each problem, shows the address for AI clients, the number and size of the notes in each namespace, how often each tool
+was called, and the latest notes, and has the button "Update embeddings". The button embeds notes that were saved in another way or not embedded. It leaves
 all pages outside the namespace for notes to AIChat's command. The browser asks for a few pages at a
 time, so keep the tab open. If you close it, the next click goes on with the rest.
+
+The calls are counted in `data/meta/eniglore.sqlite3`: only the tool, the outcome and the day, never
+who called or what. Calls through DokuWiki's other remote APIs count too. To start again from zero,
+delete this file and those beside it that begin with the same name.
 
 ## Use
 
@@ -105,7 +111,7 @@ page is saved again. A search by meaning is not affected.
 ## Update and remove
 
 Update the plugin in the Extension Manager, or replace the folder. When you remove the plugin, all notes stay in the
-wiki as normal pages. Delete the wiki users of the agents if nothing else needs them.
+wiki as normal pages. Delete `data/meta/eniglore.sqlite3` and the wiki users of the agents if nothing else needs them.
 
 ## Help
 

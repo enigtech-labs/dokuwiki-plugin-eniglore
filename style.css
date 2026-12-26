@@ -10,3 +10,7 @@
 .plugin_eniglore progress {
     width: 100%;
 }
+
+.plugin_eniglore .number {
+    text-align: right;
+}

@@ -24,10 +24,16 @@ class Setup
     {
         global $conf;
         $wiki = getVersionData()['date'] ?? '';
+        $runtime = getRuntimeVersions();
+        $namespace = cleanID($this->namespace);
         $items = [
             'dokuwiki' => [$wiki, self::atLeast($wiki, self::DOKUWIKI) ? '' : 'dokuwiki'],
-            'php' => [PHP_VERSION, version_compare(PHP_VERSION, self::PHP, '>=') ? '' : 'php'],
             'mcp' => $this->plugin('mcp', self::MCP),
+            'aichat' => $this->plugin('aichat', self::AICHAT),
+            'php' => [PHP_VERSION, version_compare(PHP_VERSION, self::PHP, '>=') ? '' : 'php'],
+            // the name of the distribution is missing where PHP may not read it (open_basedir)
+            'os' => [$runtime['dist'] ?? $runtime['os'], ''],
+            'namespace' => [$namespace, $namespace === '' ? 'namespace' : ''],
             'useacl' => ['', $conf['useacl'] ? '' : 'useacl'],
             'remote' => ['', $conf['remote'] ? '' : 'remote'],
             'users' => ['', match (trim((string)$conf['remoteuser'])) {
@@ -36,14 +42,10 @@ class Setup
                 default => '',
             }],
         ];
-
-        $namespace = cleanID($this->namespace);
-        $items['namespace'] = [$namespace, $namespace === '' ? 'namespace' : ''];
         if ($namespace !== '' && $conf['useacl']) {
             $visitor = auth_aclcheck("$namespace:x", '', []);
             $items['guests'] = ['', $visitor >= AUTH_CREATE ? 'guests' : ''];
         }
-        $items['aichat'] = $this->plugin('aichat', self::AICHAT);
         return $items;
     }
 

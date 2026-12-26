@@ -69,7 +69,7 @@ class action_plugin_eniglore extends ActionPlugin
 
     protected function states(IndexRun $run): object
     {
-        [, $notes] = plugin_load('admin', 'eniglore')->latest();
+        $notes = plugin_load('admin', 'eniglore')->latest();
         return (object)$run->states(array_map(static fn($note) => $note['id'], $notes));
     }
 }
