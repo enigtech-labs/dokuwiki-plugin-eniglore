@@ -12,7 +12,7 @@ The plugin is small. It has no server and no scheduled job. It uses:
 - the [sqlite plugin](https://www.dokuwiki.org/plugin:sqlite), to count the calls of the tools
   (optional). Without it, nothing is counted.
 
-**Version:** the date in `plugin.info.txt`. First release: 2026-12-25.
+**Version:** the date in `plugin.info.txt`. All versions: [releases](../../releases).
 
 This is an independent plugin. It is not part of DokuWiki, and CosmoCode, the maker of the MCP and
 AIChat plugins, has nothing to do with it.
@@ -22,8 +22,9 @@ AIChat plugins, has nothing to do with it.
 Needs DokuWiki 2026-07-14 or later and PHP 8.2 or later.
 
 1. Install the MCP plugin, and AIChat if you want it.
-2. Install this plugin: copy the address of the link [ZIP archive](../../archive/refs/heads/main.zip)
-   on GitHub, open "Manual Install" in the Extension Manager and enter the address there. Or copy this repository to `lib/plugins/eniglore/`. The folder must have this name.
+2. Install this plugin: search for `eniglore` in the Extension Manager. Or download
+   [eniglore.zip](../../releases/latest/download/eniglore.zip), the latest release, and unpack it in
+   `lib/plugins/`. The folder must have the name `eniglore`.
 3. Create a separate wiki user for each agent. Do not use an administrator or your own
    account: the MCP plugin also offers tools that change pages, users and settings, and
    only the permissions of the user limit them.
