@@ -6,6 +6,7 @@ use dokuwiki\plugin\eniglore\Embedder;
 use dokuwiki\plugin\eniglore\Notebook;
 use dokuwiki\plugin\eniglore\Outcome;
 use dokuwiki\plugin\eniglore\Search;
+use dokuwiki\plugin\eniglore\Statistics;
 
 /**
  * DokuWiki Plugin eniglore (Remote Component)
@@ -32,7 +33,7 @@ class remote_plugin_eniglore extends RemotePlugin
      */
     public function search($query, $limit = 10)
     {
-        return $this->answer(fn() => $this->searcher()->run($query, $limit));
+        return $this->answer('search', fn() => $this->searcher()->run($query, $limit));
     }
 
     /**
@@ -47,7 +48,7 @@ class remote_plugin_eniglore extends RemotePlugin
      */
     public function get($identity)
     {
-        return $this->answer(fn() => $this->notebook()->get($identity));
+        return $this->answer('get', fn() => $this->notebook()->get($identity));
     }
 
     /**
@@ -70,9 +71,10 @@ class remote_plugin_eniglore extends RemotePlugin
      */
     public function contribute($idempotencyKey, $title, $content, $sourceReference = '', $baseRevision = 0)
     {
-        return $this->answer(function () use ($idempotencyKey, $title, $content, $sourceReference, $baseRevision) {
+        $arguments = [$idempotencyKey, $title, $content, $sourceReference, $baseRevision];
+        return $this->answer('contribute', function () use ($arguments) {
             $notebook = $this->notebook();
-            $saved = $notebook->contribute($idempotencyKey, $title, $content, $sourceReference, $baseRevision);
+            $saved = $notebook->contribute(...$arguments);
             $pages = $notebook->pages($saved['knowledge']['identity']);
             return $saved + ['embedding' => (new Embedder())->embedAll([...$pages, ...$notebook->removed])];
         });
@@ -89,17 +91,19 @@ class remote_plugin_eniglore extends RemotePlugin
     }
 
     /**
-     * Run an operation. Details of unexpected errors go to the wiki's log only.
+     * Run an operation and count it. Details of unexpected errors go to the wiki's log only.
      */
-    protected function answer(callable $operation): array
+    protected function answer(string $tool, callable $operation): array
     {
         try {
-            return $operation();
+            $answer = $operation();
         } catch (Outcome $e) {
-            return $e->toArray();
+            $answer = $e->toArray();
         } catch (\Throwable $e) {
             ErrorHandler::logException($e);
-            return ['outcome' => 'failed', 'message' => 'Something went wrong. The wiki\'s error log has details.'];
+            $answer = ['outcome' => 'failed', 'message' => 'Something went wrong. The wiki\'s error log has details.'];
         }
+        Statistics::count($tool, $answer['outcome']);
+        return $answer;
     }
 }

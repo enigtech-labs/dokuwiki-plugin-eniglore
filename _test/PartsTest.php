@@ -143,9 +143,13 @@ class PartsTest extends DokuWikiTest
         $this->assertGreaterThan($old, $read['revision']);
         // the list on the admin page shows the note once, with the date of the newest part
         $this->page('rag:own:part-01', 'not a part of anything');
-        [$total, $notes] = $book->latest(20);
-        $this->assertSame(2, $total);
-        $dates = array_column($notes, 'date', 'id');
+        $notes = $book->all();
+        $this->assertCount(2, $notes);
+        $sizes = array_map(static fn($id) => filesize(wikiFN($id)), $book->pages('rag:long'));
+        $this->assertGreaterThan(1, count($sizes));
+        $this->assertSame(array_sum($sizes), array_column($notes, 'size', 'id')['rag:long']);
+        $this->assertSame(['', 'own'], array_keys($book->namespaces($notes)));
+        $dates = array_column($book->latest($notes, 20), 'date', 'id');
         ksort($dates);
         $this->assertSame(['rag:long', 'rag:own:part-01'], array_keys($dates));
         $this->assertSame($read['revision'], $dates['rag:long']);

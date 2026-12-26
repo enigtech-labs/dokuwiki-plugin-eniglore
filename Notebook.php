@@ -92,41 +92,66 @@ class Notebook
     }
 
     /**
-     * The latest notes, for the admin page. This does not ask for permissions.
+     * All notes, the latest first, for the admin page. This does not ask for permissions.
      *
-     * @return array [number of notes, array of the latest ones by their number in the page index]
+     * @return array[] number in the page index => [id, date, size in bytes]
      */
-    public function latest(int $limit): array
+    public function all(): array
     {
         $namespace = cleanID($this->namespace);
-        if ($namespace === '') return [0, []];
-        $dates = [];
+        if ($namespace === '') return [];
+        $notes = [];
         $pages = (new Indexer())->getAllPages(true);
         foreach ($pages as $number => $id) {
-            if (str_starts_with($id, "$namespace:")) $dates[$number] = $this->revision($id);
+            if (!str_starts_with($id, "$namespace:")) continue;
+            $notes[$number] = ['id' => $id, 'date' => $this->revision($id), 'size' => (int)filesize(wikiFN($id))];
         }
-        // parts are no notes of their own, but a long note is as new as its newest part
-        $numbers = array_flip(array_intersect_key($pages, $dates));
-        foreach (array_keys($dates) as $number) {
+        // parts are no notes of their own, but a long note is as new as its newest part and as large as all
+        $numbers = array_flip(array_intersect_key($pages, $notes));
+        foreach (array_keys($notes) as $number) {
             $parent = $numbers[Parts::parent($pages[$number]) ?? ''] ?? null;
             if ($parent === null || (int)substr($pages[$number], -2) > Parts::count(rawWiki($pages[$parent]))) continue;
-            $dates[$parent] = max($dates[$parent], $dates[$number]);
-            unset($dates[$number]);
+            $notes[$parent]['date'] = max($notes[$parent]['date'], $notes[$number]['date']);
+            $notes[$parent]['size'] += $notes[$number]['size'];
+            unset($notes[$number]);
         }
-        arsort($dates);
+        uasort($notes, static fn($a, $b) => $b['date'] <=> $a['date']);
+        return $notes;
+    }
 
-        $notes = [];
-        foreach (array_slice($dates, 0, $limit, true) as $number => $date) {
-            $id = $pages[$number];
-            $change = (new PageChangeLog($this->changed($this->pages($id), $date)))->getRevisionInfo($date);
-            $notes[$number] = [
-                'id' => $id,
-                'title' => Note::title($id, rawWiki($id)),
-                'date' => $date,
-                'author' => (string)($change['user'] ?? ''),
-            ];
+    /**
+     * Number of notes, their size and the latest change, for each namespace directly below the one for notes
+     *
+     * @param array[] $notes from all()
+     * @return array[] namespace, '' for notes in none => [number, size in bytes, date]
+     */
+    public function namespaces(array $notes): array
+    {
+        $start = strlen(cleanID($this->namespace)) + 1;
+        $namespaces = [];
+        foreach ($notes as ['id' => $id, 'date' => $date, 'size' => $size]) {
+            $name = (string)strstr(substr($id, $start), ':', true);
+            [$count, $sum, $latest] = $namespaces[$name] ?? [0, 0, 0];
+            $namespaces[$name] = [$count + 1, $sum + $size, max($latest, $date)];
         }
-        return [count($dates), $notes];
+        ksort($namespaces, SORT_STRING);
+        return $namespaces;
+    }
+
+    /**
+     * The latest notes with title and author
+     *
+     * @param array[] $notes from all()
+     */
+    public function latest(array $notes, int $limit): array
+    {
+        $latest = array_slice($notes, 0, $limit, true);
+        foreach ($latest as $number => ['id' => $id, 'date' => $date]) {
+            $change = (new PageChangeLog($this->changed($this->pages($id), $date)))->getRevisionInfo($date);
+            $latest[$number]['title'] = Note::title($id, rawWiki($id));
+            $latest[$number]['author'] = (string)($change['user'] ?? '');
+        }
+        return $latest;
     }
 
     /**

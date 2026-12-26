@@ -4,6 +4,7 @@ namespace dokuwiki\plugin\eniglore\test;
 
 use dokuwiki\plugin\eniglore\IndexRun;
 use dokuwiki\plugin\eniglore\Setup;
+use dokuwiki\plugin\eniglore\Statistics;
 use DokuWikiTest;
 
 /**
@@ -109,6 +110,109 @@ class AdminTest extends DokuWikiTest
         $plugin_controller->disable('mcp');
         $plugin_controller->disable('aichat');
         $this->assertSame(['mcp' => 'mcp', 'aichat' => 'aichat'], $this->problems());
+    }
+
+    public function testOrder(): void
+    {
+        $items = (new Setup('rag'))->items();
+        $this->assertSame(
+            ['dokuwiki', 'mcp', 'aichat', 'php', 'os', 'namespace', 'useacl', 'remote', 'users', 'guests'],
+            array_keys($items)
+        );
+        $this->assertNotSame('', $items['os'][0]);
+
+        $this->signIn('boss', 'admin');
+        preg_match_all('/<h2>(.*?)<\/h2>/', $this->html(), $headings);
+        $this->assertSame(['Setup', 'Connection', 'Embeddings', 'Notes', 'MCP usage'], $headings[1]);
+    }
+
+    /** @return string[][] the text of the cells of a table on the page */
+    protected function table(string $class): array
+    {
+        $page = new \DOMDocument();
+        @$page->loadHTML('<?xml encoding="utf-8"?>' . $this->html());
+        $rows = [];
+        foreach ((new \DOMXPath($page))->query("//table[contains(@class,'$class')]/tbody/tr") as $row) {
+            $rows[] = array_map(static fn($cell) => trim($cell->textContent), iterator_to_array($row->childNodes));
+        }
+        return $rows;
+    }
+
+    public function testNotesByNamespace(): void
+    {
+        $this->signIn('boss', 'admin');
+        $this->assertSame([['All', '0', '0', '']], $this->table('namespaces'));
+
+        $files = ['rag:top' => 10, 'rag:zoo:ape' => 1000, 'rag:zoo:cage:lion' => 234, 'rag:2026:plan' => 5, 'ragged:x' => 7];
+        $time = 1700000000;
+        foreach ($files as $id => $size) {
+            io_saveFile(wikiFN($id), str_repeat('x', $size));
+            touch(wikiFN($id), $time += 86400);
+            (new \dokuwiki\Search\Indexer())->addPage($id);
+        }
+        $this->assertSame([
+            ['All', '4', '1,249', dformat(1700000000 + 4 * 86400)],
+            ['(rag)', '1', '10', dformat(1700000000 + 86400)],
+            ['2026', '1', '5', dformat(1700000000 + 4 * 86400)],
+            ['zoo', '2', '1,234', dformat(1700000000 + 3 * 86400)],
+        ], $this->table('namespaces'));
+    }
+
+    public function testUsage(): void
+    {
+        global $plugin_controller, $conf;
+        $start = time();
+        $this->signIn('boss', 'admin');
+        $this->assertSame([
+            ['plugin_eniglore_search', '0', '0', '0'],
+            ['plugin_eniglore_get', '0', '0', '0'],
+            ['plugin_eniglore_contribute', '0', '0', '0'],
+        ], $this->table('usage'));
+
+        $this->signIn('agent', 'user');
+        $remote = plugin_load('remote', 'eniglore');
+        $remote->search('giraffe');
+        $remote->search('');
+        $this->assertSame('created', $remote->contribute('zoo', 'Zoo', 'monkey')['outcome']);
+        $this->assertSame('duplicate_ignored', $remote->contribute('zoo', 'Zoo', 'monkey')['outcome']);
+        $this->assertSame('conflict', $remote->contribute('zoo', 'Zoo', 'ape')['outcome']);
+        $remote->get('rag:zoo');
+        $this->signIn('boss', 'admin');
+        $this->assertSame([
+            ['plugin_eniglore_search', '2', '1', '1'],
+            ['plugin_eniglore_get', '1', '1', '0'],
+            ['plugin_eniglore_contribute', '3', '2', '1'],
+        ], $this->table('usage'));
+        $since = Statistics::usage()[0];
+        $this->assertTrue($since >= $start && $since <= time());
+
+        // only the tool, the outcome and the day are stored
+        $db = new \dokuwiki\plugin\sqlite\SQLiteDB('eniglore', DOKU_PLUGIN . 'eniglore/db/');
+        $rows = $db->queryAll('SELECT * FROM counters WHERE topic = ? ORDER BY name', ['mcp.search']);
+        $this->assertSame(['invalid_input', 'success'], array_column($rows, 'name'));
+        $this->assertSame(['topic', 'name', 'day', 'value'], array_keys($rows[0]));
+        $this->assertSame(['counters', 'opts'], array_column(
+            $db->queryAll("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite%' ORDER BY name"),
+            'name'
+        ));
+        // the counts of other days are added
+        $db->exec("INSERT INTO counters (topic, name, day, value) VALUES ('mcp.get', 'success', '2026-01-01', 1200)");
+        $this->assertSame('1,201', $this->table('usage')[1][1]);
+
+        // a call does not fail because of the counter, and does not wait long for it
+        $db->getPdo()->exec('BEGIN IMMEDIATE');
+        $time = microtime(true);
+        $this->assertSame('success', $remote->get('rag:zoo')['outcome']);
+        $this->assertLessThan(3, microtime(true) - $time);
+        $db->getPdo()->exec('ROLLBACK');
+        unset($db);
+        foreach (glob($conf['metadir'] . '/eniglore.sqlite3*') as $file) unlink($file);
+        file_put_contents($conf['metadir'] . '/eniglore.sqlite3', str_repeat('broken', 1000));
+        $this->assertSame('success', $remote->get('rag:zoo')['outcome']);
+        $this->assertStringContainsString('The counts cannot be read', $this->html());
+        $plugin_controller->disable('sqlite');
+        $this->assertSame('success', $remote->get('rag:zoo')['outcome']);
+        $this->assertStringContainsString('Calls are not counted', $this->html());
     }
 
     public function testVersions(): void
