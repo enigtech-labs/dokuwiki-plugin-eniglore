@@ -58,6 +58,7 @@ $lang['successes'] = 'Successes';
 $lang['errors'] = 'Errors';
 
 $lang['latest'] = 'Latest notes';
+$lang['no_notes'] = 'There are no notes yet.';
 $lang['note'] = 'Note';
 $lang['date'] = 'Changed';
 $lang['author'] = 'By';

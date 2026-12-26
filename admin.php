@@ -20,6 +20,18 @@ class admin_plugin_eniglore extends AdminPlugin
     /** How many of the latest notes to show */
     protected const NOTES = 20;
 
+    /** The sections of the page in their order: keys of their headings */
+    protected const SECTIONS = ['setup', 'connection', 'embeddings', 'notes', 'usage', 'latest'];
+
+    /** @inheritdoc */
+    public function getTOC()
+    {
+        return array_map(
+            fn($key) => html_mktocitem($this->anchor($key), $this->getLang($key), 1),
+            self::SECTIONS
+        );
+    }
+
     /** @inheritdoc */
     public function html()
     {
@@ -40,9 +52,20 @@ class admin_plugin_eniglore extends AdminPlugin
         return hsc(sprintf($this->getLang($key), ...$values));
     }
 
+    /** The id of a heading, for the table of contents */
+    protected function anchor(string $key): string
+    {
+        return "plugin_eniglore_$key";
+    }
+
+    protected function heading(string $key): string
+    {
+        return '<h2 id="' . $this->anchor($key) . '">' . $this->text($key) . '</h2>';
+    }
+
     protected function showSetup(): void
     {
-        echo '<h2>' . $this->text('setup') . '</h2><div class="table"><table class="inline setup"><tbody>';
+        echo $this->heading('setup') . '<div class="table"><table class="inline setup"><tbody>';
         foreach ((new Setup((string)$this->getConf('namespace')))->items() as $key => [$value, $fix]) {
             $state = $fix === ''
                 ? '<td class="ok">' . $this->text('ok') . '</td>'
@@ -62,7 +85,7 @@ class admin_plugin_eniglore extends AdminPlugin
             '' => $this->text('everybody'),
             default => hsc($conf['remoteuser']),
         };
-        echo '<h2>' . $this->text('connection') . '</h2><div class="table"><table class="inline"><tbody>';
+        echo $this->heading('connection') . '<div class="table"><table class="inline"><tbody>';
         echo '<tr><th>' . $this->text('address') . '</th>';
         echo '<td><code>' . hsc(DOKU_URL . 'lib/plugins/mcp/mcp.php') . '</code></td></tr>';
         echo '<tr><th>' . $this->text('users') . "</th><td>$users</td></tr></tbody></table></div>";
@@ -109,7 +132,7 @@ class admin_plugin_eniglore extends AdminPlugin
         $rows = $this->notebook()->namespaces($notes);
         $all = [count($notes), array_sum(array_column($rows, 1)), max([0, ...array_column($rows, 2)])];
 
-        echo '<h2>' . $this->text('notes') . '</h2>';
+        echo $this->heading('notes');
         echo $this->tableHead('namespaces', ['namespace', 'notes', 'size', 'latest_change'], ['latest_change']);
         $this->showNamespace($this->text('all'), $all);
         foreach ($rows as $name => $row) {
@@ -128,7 +151,7 @@ class admin_plugin_eniglore extends AdminPlugin
 
     protected function showUsage(): void
     {
-        echo '<h2>' . $this->text('usage') . '</h2>';
+        echo $this->heading('usage');
         $usage = Statistics::usage();
         if ($usage === null) {
             echo '<p>' . $this->text(plugin_isdisabled('sqlite') ? 'usage_no_sqlite' : 'usage_failed') . '</p>';
@@ -146,9 +169,11 @@ class admin_plugin_eniglore extends AdminPlugin
     protected function showLatest(array $notes): void
     {
         $notes = $this->latest($notes);
-        if (!$notes) return;
-
-        echo '<h2>' . $this->text('latest') . '</h2>';
+        echo $this->heading('latest');
+        if (!$notes) {
+            echo '<p>' . $this->text('no_notes') . '</p>';
+            return;
+        }
         echo $this->tableHead('notes', ['note', 'date', 'author', 'embedded'], ['date', 'author', 'embedded']);
         foreach ($notes as $number => $note) {
             echo '<tr><td><a href="' . wl($note['id']) . '" title="' . hsc($note['id']) . '">';
@@ -165,7 +190,7 @@ class admin_plugin_eniglore extends AdminPlugin
         /** @var \helper_plugin_aichat|null $aichat */
         $aichat = plugin_load('helper', 'aichat');
         $ran = $aichat ? $aichat->getRunData()['embed ran at'] ?? '' : '';
-        echo '<h2>' . $this->text('embeddings') . '</h2>';
+        echo $this->heading('embeddings');
         echo '<p>' . $this->text('embeddings_help') . '</p>';
         echo '<p>' . $this->text('ran_at', $ran === '' ? $this->getLang('never') : $ran) . '</p>';
         echo '<p class="waiting"></p>';
