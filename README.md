@@ -7,6 +7,9 @@ The plugin is small. It has no server and no scheduled job. It uses:
 
 - the [MCP plugin](https://www.dokuwiki.org/plugin:mcp), which connects AI clients
   (required);
+- the [Commonmark plugin](https://www.dokuwiki.org/plugin:commonmark), which shows the notes
+  formatted (optional, recommended). Agents write notes in Markdown; without it, people see the
+  Markdown source;
 - the [AIChat plugin](https://www.dokuwiki.org/plugin:aichat) for search by meaning
   (optional). Without it, or when it fails, DokuWiki's own search answers;
 - the [sqlite plugin](https://www.dokuwiki.org/plugin:sqlite), to count the calls of the tools
@@ -21,7 +24,7 @@ AIChat plugins, has nothing to do with it.
 
 Needs DokuWiki 2026-07-14 or later and PHP 8.2 or later.
 
-1. Install the MCP plugin, and AIChat if you want it.
+1. Install the MCP plugin, the Commonmark plugin (recommended), and AIChat if you want it.
 2. Install this plugin: search for `eniglore` in the Extension Manager. Or download
    [eniglore.zip](../../releases/latest/download/eniglore.zip), the latest release, and unpack it in
    `lib/plugins/`. The folder must have the name `eniglore`.
